@@ -33,8 +33,8 @@ def load_pipeline() -> RAGPipeline:
 
 
 @st.cache_resource(show_spinner=False)
-def load_llm():
-    key = secret("GROQ_API_KEY")
+def load_llm(key):
+    # the key is an argument so the cache refreshes when the secret is added or changed
     if not key:
         return None, "No GROQ_API_KEY set: showing retrieved passages only."
     try:
@@ -49,7 +49,7 @@ def load_kb() -> pd.DataFrame:
 
 
 rag = load_pipeline()
-llm, llm_note = load_llm()
+llm, llm_note = load_llm(secret("GROQ_API_KEY"))
 
 with st.sidebar:
     st.header("Settings")
