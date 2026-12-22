@@ -26,11 +26,11 @@ from src import project as P  # noqa: E402
 METHOD = {"tfidf": "TF-IDF + cosine", "dense": "Dense K-NN (FAISS)", "kmeans": "K-means filtered"}
 MODEL = {"bge": "BGE-small", "minilm": "MiniLM", "-": ""}
 HEAD = {"recall@1": "Recall@1", "recall@3": "Recall@3", "recall@5": "Recall@5", "mrr": "MRR", "f1": "F1", "n": "Questions",
-        "method": "Method", "size": "Chunk size", "model": "Embedding", "n_clusters": "Clusters", "n_probe": "Searched",
+        "method": "Method", "size": "Chunk size", "model": "Model", "n_clusters": "Clusters", "n_probe": "Searched",
         "questions": "Question style", "threshold": "Threshold", "precision": "Precision", "recall": "Recall",
         "accuracy": "Accuracy", "rule": "Rule", "judge": "Judge", "answers_scored": "Answers", "faithfulness": "Faithfulness",
         "mean_correctness": "Mean correctness (1-5)", "fold": "Fold", "chosen_method": "Chosen method", "chosen_size": "Chunk size",
-        "chosen_model": "Embedding", "train_recall@5": "Recall@5 on 4 folds", "heldout_recall@5": "Recall@5 on held-out fold",
+        "chosen_model": "Model", "train_recall@5": "Recall@5 on 4 folds", "heldout_recall@5": "Recall@5 on held-out fold",
         "heldout_mrr": "MRR on held-out fold", "system": "System", "answered (not NOT_FOUND)": "Share answered",
         "retrieval_s": "Retrieval (s)", "generation_s": "Generation (s)", "total_s": "Total (s)"}
 TABLES = {
