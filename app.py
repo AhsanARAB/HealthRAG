@@ -186,7 +186,7 @@ _src = Path(P.__file__).parent
 rag = base = load_pipeline(hashlib.md5((_src / "pipeline.py").read_bytes() + (P.MODELS / "config.json").read_bytes()).hexdigest())
 llm, llm_note = load_llm(secret("GROQ_API_KEY"))
 st.session_state.setdefault("method", base.config["default_method"])
-st.session_state.setdefault("top_k", base.config["top_k"] if base.config["top_k"] in (3, 5, 8) else 5)
+st.session_state.setdefault("top_k", 5)  # 8 scored slightly higher in tuning, but 5 keeps the free hosted model within its limits
 st.session_state.setdefault("show_scores", False)
 
 

@@ -151,13 +151,13 @@ The embeddings, the tuning and the language model ran on Google Colab with a T4 
 
 {{kmeans_fig}}
 
-{{kmeans_text}}
+The silhouette score is low everywhere and peaks at about 0.10 with 30 clusters, and the inertia curve has no sharp elbow. Health topics overlap, so the passages do not form clearly separated groups. The number of clusters was therefore chosen by retrieval quality: of 10, 20 and 40 clusters, 10 with the nearest 3 searched worked best.
 
 {{table:grid_search_dev}}
 
 {{table:cv_folds}}
 
-{{cv_text}}
+All five folds chose the same setting: dense search, BGE-small and 500-word chunks. Its Recall@5 on the held-out folds averaged 0.925 (from 0.854 to 0.979) and its MRR 0.766. Chunk size mattered little for dense search (0.917 to 0.925 on all development questions). The embedding model mattered more: with 300-word chunks BGE-small reached 0.917 and MiniLM 0.871. K-means filtering lost some correct passages, because the right passage is sometimes in a cluster that was not searched.
 
 {{fig:11_recall_at_k|Recall at different numbers of retrieved passages, development questions}}
 
@@ -171,7 +171,11 @@ The embeddings, the tuning and the language model ran on Google Colab with a T4 
 
 {{fig:13_test_retrieval|Test retrieval by method and question style}}
 
-{{retrieval_text}}
+Dense K-NN is the best method: the correct answer is among its first five passages for 93% of the questions, against 65% for TF-IDF. The difference is largest where it matters most. On paraphrased questions, which are closest to what real users type, dense search reaches 0.900 and TF-IDF 0.533, a gain of 37 points against a target of 10. TF-IDF depends on shared words, so it drops 23 points from the original to the paraphrased wording, while dense search drops 7.
+
+K-means filtering is close behind (0.900 overall). It compares the question with fewer passages, but exact search over a few thousand vectors already takes a fraction of a second, so the filter costs accuracy without a useful gain at this size. It would matter for a much larger collection.
+
+The test results are close to the cross-validated ones, so the tuning did not overfit. With 30 questions per style, one question changes Recall@5 by about 3 points, so small differences, such as dense against K-means, should not be over-interpreted.
 
 ## 10.2 "Not found" decisions
 
@@ -234,7 +238,7 @@ Every other answer carries a disclaimer that it is not medical advice. The rules
 
 {{fig:app_safety|The urgent-care notice and a declined request}}
 
-**"Not found" in the live app.** The threshold in Section 10 was tuned on full-sentence questions and can reject short or misspelled ones. The app therefore uses a lower similarity floor (0.5 for dense and K-means search, 0.02 for TF-IDF) and leaves the final decision to the language model. Both rules were evaluated, in Section 10.2.
+**"Not found" in the live app.** The threshold in Section 10 was tuned on full-sentence questions and can reject short or misspelled ones. The app therefore uses a lower similarity floor (0.5 for dense and K-means search, 0.02 for TF-IDF) and leaves the final decision to the language model. Both rules were evaluated, in Section 10.2. The app also sends 5 passages by default instead of the 8 chosen in tuning, to stay within the free limits of the hosted model; the user can change this in Settings.
 
 **Accounts and saved chats.** A visitor can sign in with an email and password to have their chats saved, reopened and deleted, or continue without an account, in which case nothing is stored. Accounts and chats use Supabase [9], a hosted PostgreSQL database. Row-level security in the database means that a signed-in user can read, add and delete only their own rows (`report/supabase_schema.sql`).
 
