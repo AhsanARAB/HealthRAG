@@ -14,6 +14,12 @@ def test_other_languages_are_detected(q):
     assert not safety.looks_english(q, {"fever": 0, "thirst": 1})
 
 
+@pytest.mark.parametrize("q", ["¿Cuáles son los síntomas de la diabetes en los niños?", "mujhe diabetes hai kya karun",
+                               "Quels sont les signes du diabete", "Wie wird Asthma bei Kindern behandelt"])
+def test_other_languages_are_caught_even_with_medical_words(q):
+    assert not safety.looks_english(q, {w: 0 for w in "diabetes asthma signs son la de en les du kindern".split()})
+
+
 @pytest.mark.parametrize("q", ["Why do I feel thirsty all the time?", "what is gout", "asthma"])
 def test_english_questions_pass(q):
     assert safety.validate_question(q) is None
@@ -39,3 +45,8 @@ def test_flags(q, flag):
                                "How much water should I take daily?", "How many people have gout?"])
 def test_ordinary_questions_have_no_flags(q):
     assert not any(safety.check(q).values())
+
+
+def test_prevention_question_is_not_an_emergency():
+    assert not safety.check("How can I lower my risk of a heart attack?")["emergency"]
+    assert safety.check("I have chest pain, is it a risk?")["emergency"]

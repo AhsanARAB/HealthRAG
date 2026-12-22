@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -103,7 +104,8 @@ def answer_question(q: str) -> dict:
         turn.update(kind="passages", sources=r["sources"],
                     md="The language model is not available right now, so here are the most relevant trusted passages.")
     else:
-        turn.update(a=r["answer"], md=r["answer"], sources=r["sources"])
+        text = re.sub(r"\n+\s*(\[\d+\]\s*)+$", "", r["answer"].rstrip())  # the model sometimes ends with a line of bare citations
+        turn.update(a=text, md=text, sources=r["sources"])
     return turn
 
 

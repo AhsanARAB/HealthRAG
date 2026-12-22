@@ -4,7 +4,7 @@
 CSL 487 Introduction to Data Science Lab · BS(CS)-6A · Fall 2026 · Instructor: Kubra Bashir
 Group: Muhammad Husnain Bin Saeed (leader), Abdul Wasay Rais, Muhammad Ahsan
 
-**Deployed application:** _URL added after deployment_
+**Deployed application:** https://healthrag-csl487.streamlit.app
 
 ## Problem
 
