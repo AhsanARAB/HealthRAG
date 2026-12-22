@@ -47,7 +47,7 @@ question ─► safety checks ─► retriever ─► top-k chunks ─► simila
 * **Tuning:** chunk size 200/300/500, embedding model, clusters and probes, top-k 3/5/8, "not found" threshold; grid search with 5-fold stratified cross-validation on the 280 development questions; the 70 test questions are used once.
 * **Generation:** Qwen3-8B (4-bit, non-thinking mode) on Colab for the evaluation; the deployed app uses a hosted model through Groq's free API, because free hosting has no GPU. Closed-book baseline: the same model without passages.
 * **Safety layer:** input validation (empty, too long, non-English), urgent-care notice for emergency terms and crisis support notice, refusal of personal diagnosis and medication dosing, disclaimer on every answer, retrieval-only fallback if the model is unavailable.
-* **Metrics:** Recall@1/3/5 and MRR by question style; "not found" precision/recall/F1 and confusion matrix; faithfulness and correctness of 50 answers scored by a second model, Phi-4, as judge (RAGAs-style), with a sheet for the group's manual check; ROUGE-L, BERTScore; response time.
+* **Metrics:** Recall@1/3/5 and MRR by question style; "not found" precision/recall/F1 and confusion matrix; faithfulness and correctness of 50 answers scored by a second model, Phi-4, as judge (RAGAs-style), with a sheet for the group's manual review (pending); ROUGE-L, BERTScore; response time.
 
 ## Results
 
