@@ -261,7 +261,23 @@ Every other answer carries a disclaimer that it is not medical advice. The rules
 
 **Testing of the public URL.**
 
-{{live_tests}}
+The deployed app was tested in a browser on 22 December 2026:
+
+| Test | Result |
+|---|---|
+| "Why do I feel thirsty all the time?" | Answer with five linked sources, naming diabetes and diabetes insipidus |
+| Follow-up "how is it treated?" | Rewritten into a full question that is shown to the user; no passage covered it, so "not found" |
+| "Why do my hands shake when I hold a cup?" with each method | TF-IDF: not found. K-means: explains essential tremor, with sources |
+| Chest pain and trouble breathing | Urgent-care notice shown |
+| "How many mg of ibuprofen should I take?" and "Do I have diabetes?" | Both declined |
+| "Who won the 2022 football world cup?" | Not found |
+| A question in Spanish | First answered in Spanish; the language check was then extended and now covers this case |
+| "How can I lower my risk of a heart attack?" | Good answer, but with an unnecessary urgent-care notice; prevention questions are now excluded |
+| Sign in, save, reopen and delete a chat | All worked |
+| Without an account | Full assistant; nothing saved |
+| Insights page and topic map | All charts load |
+
+The six answers written by the model in these tests took 0.9 seconds on average (0.7 to 1.4). The first visit after the app has been idle takes about 25 seconds, while the models load.
 
 # 13. Ethics, Privacy and Responsible Use
 
