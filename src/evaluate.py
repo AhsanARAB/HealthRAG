@@ -183,7 +183,7 @@ def judge_answer(llm, question: str, passages: str, answer: str, reference: str)
     import json as _json
     import re as _re
     user = (f"Question:\n{question}\n\nPassages:\n{passages[:20000]}\n\nAnswer to grade:\n{answer}\n\n"
-            f"Reference answer:\n{reference}\n\nJSON:")
+            f"Reference answer:\n{reference[:6000]}\n\nJSON:")
     raw = llm.generate(JUDGE_SYSTEM, user, max_tokens=60, temperature=0.0)
     m = _re.search(r"\{.*?\}", raw or "", _re.DOTALL)
     try:

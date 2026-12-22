@@ -73,10 +73,11 @@ Sign-in is optional. With an account (email and password, Supabase Auth) chats a
 app.py                      Streamlit app
 src/                        medquad (XML parsing), build_kb, clean, chunk, retrieve, evaluate, generate, pipeline,
                             safety, accounts (Supabase), ui, charts, project
-notebooks/00_run_on_colab.ipynb             runs notebooks 02 and 03 on a Colab GPU and saves the results here
+notebooks/00_run_on_colab.ipynb             runs notebooks 02 to 04 on a Colab GPU and saves the results here
 notebooks/01_data_and_eda.ipynb             data understanding, cleaning, EDA
 notebooks/02_retrieval_experiments.ipynb    embeddings, K-means, cross-validation, test evaluation
 notebooks/03_answer_generation_eval.ipynb   Qwen3 answers, baselines, answer metrics
+notebooks/04_answer_judging.ipynb           a second model scores 50 answers for faithfulness
 data/ eval/ models/ results/ images/        processed data, evaluation set, trained files, tables, charts
 dataset/                                    how to download the raw data
 report/ report.pdf                          report source, build script and Supabase schema; the final report

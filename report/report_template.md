@@ -83,7 +83,7 @@ Ben Abacha and Demner-Fushman [A] built MedQuAD and showed that answering consum
 | 4. Cleaning | Markup, whitespace, empties, duplicates, long answers | `src/clean.py`, `src/build_kb.py` |
 | 5. EDA | Coverage, question types, lengths, imbalance, terms | Notebook 01, Section 7 |
 | 6. Feature engineering | TF-IDF, sentence embeddings, topic labels | Notebook 02, Section 8 |
-| 7. Modelling | Three retrievers, tuning, answer generation | Notebooks 02 and 03 |
+| 7. Modelling | Three retrievers, tuning, answer generation | Notebooks 02 to 04 |
 | 8. Evaluation | Retrieval, "not found", answer quality, speed | Section 10 |
 | 9 and 10. Application and deployment | Streamlit app on a public URL | Sections 11 and 12 |
 
