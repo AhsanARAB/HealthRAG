@@ -41,6 +41,9 @@ _EMERGENCY = [
     r"severe bleeding", r"bleeding heavily", r"overdose", r"poison", r"anaphyla", r"face (is )?drooping", r"slurred speech", r"coughing (up )?blood",
     r"vomiting blood",
 ]
+# asking how to prevent a heart attack is not an emergency, unless the person also describes having symptoms
+_PREVENTION = [r"\b(prevent|avoid|lower|reduce|risk|chances?)\b"]
+_HAPPENING = [r"\b(i have|i'?m|i am|having|has|feel|now|sudden)\b"]
 _CRISIS = [
     r"suicid", r"kill (myself|himself|herself|themselves)", r"self[- ]harm", r"(want|going) to die\b", r"end my life",
     r"hurt(ing)? myself", r"don'?t want to (live|be alive)",
@@ -81,14 +84,22 @@ def validate_question(q: str) -> str | None:
 _ENGLISH_CUE = re.compile(r"\b(the|of|is|are|what|whats|how|why|does|do|can|with|symptoms?|treatment|causes?)\b")
 
 
+# frequent small words of Spanish, French, German and Roman Urdu that are not English words
+_OTHER_LANGUAGE = set("los las del el una por para como cuales que qué cuáles les des une est sont quels quelles pour dans "
+                      "der das und ist ich wie wird bei sind kya hai hain ka ki ke ko mujhe mein kaise kyun aur se ho".split())
+
+
 def looks_english(q: str, vocabulary) -> bool:
     """Catch other languages written in Latin letters (German, Roman Urdu, ...): most words of an
     English question are common English words or occur in the knowledge base."""
     words = re.findall(r"[a-z]{2,}", q.lower())
     if len(words) < 3:
         return True
+    cue = bool(_ENGLISH_CUE.search(q.lower()))
+    if not cue and len(_OTHER_LANGUAGE & set(re.findall(r"\w+", q.lower()))) >= 2:
+        return False
     known = sum(w in ENGLISH_STOP_WORDS or w in vocabulary for w in words)
-    return known / len(words) > 0.34 or bool(_ENGLISH_CUE.search(q.lower()))
+    return known / len(words) > 0.34 or cue
 
 
 def check(q: str) -> dict:
@@ -96,7 +107,7 @@ def check(q: str) -> dict:
     t = q.lower()
     return {
         "crisis": _any(_CRISIS, t),
-        "emergency": _any(_EMERGENCY, t),
+        "emergency": _any(_EMERGENCY, t) and (not _any(_PREVENTION, t) or _any(_HAPPENING, t)),
         "diagnosis": _any(_DIAGNOSIS, t),
         "dosing": _any(_DOSING, t),
     }
