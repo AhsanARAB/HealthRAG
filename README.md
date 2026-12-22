@@ -51,7 +51,23 @@ question ─► safety checks ─► retriever ─► top-k chunks ─► simila
 
 ## Results
 
-Filled in from `results/` after the Colab runs. No figures are reported before they are measured.
+Measured on 70 held-out test questions (60 answerable, 10 unanswerable). The settings were chosen on the 280 development questions only: dense search, 500-word chunks, 8 passages.
+
+| Method | Recall@1 | Recall@5 | MRR | Recall@5, paraphrased questions |
+|---|---|---|---|---|
+| Dense search (BGE, K-nearest neighbours) | 0.600 | **0.933** | **0.741** | 0.900 |
+| K-means topic filter, then dense | 0.600 | 0.900 | 0.727 | 0.867 |
+| TF-IDF with cosine similarity (baseline) | 0.233 | 0.650 | 0.405 | 0.533 |
+
+| Target from the proposal | Result | Met |
+|---|---|---|
+| Recall@5 of at least 0.80 | 0.933 | Yes |
+| Dense beats TF-IDF by 10 points on paraphrased questions | 36.7 points | Yes |
+| Faithfulness of at least 85% (50 answers scored by a second model) | scoring in progress | - |
+| "Not found" F1 of at least 0.80 | 0.720 (0.824 with the rule used in the app) | No |
+| Answer in under 10 seconds | 0.9 s in the live app; 8.8 s on average on a Colab T4 | Yes |
+
+Each table is in `results/`, and the report discusses the errors.
 
 ## Application
 

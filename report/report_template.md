@@ -187,7 +187,9 @@ The test results are close to the cross-validated ones, so the tuning did not ov
 
 {{fig:15_not_found_final|Final "not found" decisions on the test questions (threshold and model together)}}
 
-{{not_found_text}}
+The similarity threshold alone is a weak detector: with dense search it reaches an F1 of 0.609 on the test questions, because related passages exist for almost any health topic. Adding the language model's own check raises F1 to 0.720. This final rule catches 9 of the 10 unanswerable questions, but it also rejects 6 of the 60 answerable ones, all of them because of the threshold and none because of the model.
+
+The app rule moves the balance the other way. With its low similarity floor it answered all 60 answerable questions and never gave a false "not found" (precision 1.000), but it missed 3 of the 10 unanswerable ones (F1 0.824). Both rules were fixed before the test, and the tuned rule remains our main result. With only 10 unanswerable test questions, one question changes recall by 10 points, so the difference between the two rules is not conclusive. The cross-validated F1 of the threshold also varied widely between folds (0.40 to 0.73), which points the same way.
 
 ## 10.3 Answer quality and the closed-book baseline
 
@@ -207,7 +209,19 @@ The test results are close to the cross-validated ones, so the tuning did not ov
 
 ## 10.5 Error analysis
 
-{{error_text}}
+**Correct answer not in the first five passages (4 of 60).** In all four cases the right topic was among the first five passages, but not the passage that answers that particular question. For "How to diagnose Koolen de Vries syndrome?" the first passages describe the syndrome in general and the one about diagnosis is eighth. Two of the others were ranked sixth and seventh, so with the tuned top-k of 8 the model still received the right passage in three of the four cases.
+
+**Answerable questions rejected (6 of 60).** Five of the six are paraphrased, and they score between 0.678 and 0.735 against a threshold of 0.736. The clearest case is "Why do I get so much bloating and wind?" (0.678): everyday words such as "wind" are far from "Gas in the Digestive Tract". This is why the app does not use a hard threshold.
+
+**Unanswerable questions answered.** The tuned rule let one through and the app rule three:
+
+* *"What is infantile systemic hyalinosis?"* was answered from pages on juvenile hyaline fibromatosis, a closely related condition, and the answer wrongly presents the two as the same.
+* *"What happens when the body can't carry carnitine into cells?"* was answered from pages on a different carnitine disorder. The explanation is reasonable, but it never says that it describes another condition.
+* *"What is a bacterial infection inside the large muscles called?"* was answered with Brody myopathy, which is wrong; the condition is pyomyositis. This is the most serious error found, because it names a wrong disease in a confident tone.
+
+The pattern is that errors come from a neighbouring disease that is in the knowledge base when the right one is not. A re-ranker, or a check that the disease named in the answer matches the question, would address it.
+
+{{judge_errors}}
 
 # 11. Application Development
 
