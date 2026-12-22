@@ -139,8 +139,9 @@ def values():
         rows += [("Recall@5, answerable questions", "at least 0.80", f"{best['recall@5']:.3f}", best["recall@5"] >= .8),
                  ("MRR", "at least 0.60", f"{best.mrr:.3f}", best.mrr >= .6),
                  ("Dense vs TF-IDF, Recall@5 on paraphrased questions", "at least +10 points", f"{gain:+.1f} points", gain >= 10)]
+    mr = csv("manual_review_summary")
     if fs is not None:
-        rows.append(("Faithfulness of 50 answers (scored by a second model)", "at least 85%", f"{fs.faithfulness[0]:.0%}", fs.faithfulness[0] >= .85))
+        rows.append(("Faithfulness of 50 answers (scored by a second model)", "at least 85%", f"{fs.faithfulness[0]:.0%}" + (f" (manual review: {mr.share_supported[0]:.0%})" if mr is not None else ""), fs.faithfulness[0] >= .85))
     if nf is not None:
         rows.append(('"Not found" F1', "at least 0.80", f"{nf.f1[0]:.3f}", nf.f1[0] >= .8))
     if rt is not None:

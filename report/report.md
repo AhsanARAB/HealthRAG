@@ -69,7 +69,7 @@ Ben Abacha and Demner-Fushman [A] built MedQuAD and showed that answering consum
 
 **Why this dataset.** Its answers come from reviewed public health pages, every answer has a source URL that can be cited, and its questions are typical of what consumers ask.
 
-**Evaluation set.** 150 questions keep the MedQuAD wording, 150 are paraphrased into everyday wording, and 50 ask about topics left out of the knowledge base. The paraphrased and unanswerable questions were drafted with AI assistance; the file `eval/eval_set_draft.csv` marks who wrote each question and has a column for the group's review. Before any experiment was run, a check of the 50 unanswerable questions found 12 whose topic the knowledge base covers under another name (for example, "Hepatocellular carcinoma, childhood" is covered by "Childhood Liver Cancer"). They were replaced by topics that a keyword search does not find in the knowledge base (`eval/replace_unanswerable.py`). When MedQuAD answers the same question on more than one page, any of those answers counts as correct.
+**Evaluation set.** 150 questions keep the MedQuAD wording, 150 are paraphrased into everyday wording, and 50 ask about topics left out of the knowledge base. The paraphrased and unanswerable questions were drafted with AI assistance; the file `eval/eval_set_draft.csv` marks who wrote each question and who reviewed it. The group reviewed the 200 drafted questions and seven of the original ones, 69 per member and also with AI-written helper notes, and marked 21 as having a problem (Section 14). Before any experiment was run, a check of the 50 unanswerable questions found 12 whose topic the knowledge base covers under another name (for example, "Hepatocellular carcinoma, childhood" is covered by "Childhood Liver Cancer"). They were replaced by topics that a keyword search does not find in the knowledge base (`eval/replace_unanswerable.py`). When MedQuAD answers the same question on more than one page, any of those answers counts as correct.
 
 **Limitations.** The content is US-centric and a fixed snapshot, some topics have far more pairs than others, it is English only, and it is general education, not patient data.
 
@@ -273,6 +273,8 @@ The app rule moves the balance the other way. With its low similarity floor it a
 
 **Faithfulness.** Fifty test answers were graded by a different model, Microsoft Phi-4 [11] in 4-bit, so that Qwen did not grade its own work. It marked an answer as faithful only when every claim was supported by the retrieved passages. 46 of 50 passed (92%), and the mean correctness was 4.54 out of 5, with 40 answers rated 5. Paraphrased questions are harder: 18 of 21 were faithful (86%), against 28 of 29 original questions (97%).
 
+**Manual review.** The three group members reviewed the same 50 answers by hand, 16 or 17 each. The review sheet showed each answer beside its source passages and a short helper note written by an AI assistant (Claude). They marked 44 of the 50 answers as fully supported (88%), with a mean correctness of 4.40 out of 5. The manual review agreed with the Phi-4 judge on 44 of the 50 answers. It is slightly stricter, and it is also above the 85% target. The verdicts and reviewer names are in `results/manual_review_sheet.csv`.
+
 **Response time.** On the Colab T4 GPU an answer took 8.8 seconds on average, but the median was 10.4 seconds, so about half of the questions took longer than 10 seconds there. Nearly all of that is text generation; retrieval takes 0.05 seconds. The live app, which uses a faster hosted model, answered in 0.9 seconds on average in our tests (Section 12).
 
 ## 10.4 Results against the proposal targets
@@ -284,7 +286,7 @@ The app rule moves the balance the other way. With its low similarity floor it a
 | Recall@5, answerable questions | at least 0.80 | 0.933 | Yes |
 | MRR | at least 0.60 | 0.741 | Yes |
 | Dense vs TF-IDF, Recall@5 on paraphrased questions | at least +10 points | +36.7 points | Yes |
-| Faithfulness of 50 answers (scored by a second model) | at least 85% | 92% | Yes |
+| Faithfulness of 50 answers (scored by a second model) | at least 85% | 92% (manual review: 88%) | Yes |
 | "Not found" F1 | at least 0.80 | 0.720 | No |
 | Average response time | under 10 s on the live app | 0.9 s live; 8.8 s on Colab | Yes |
 
@@ -309,10 +311,17 @@ The pattern is that errors come from a neighbouring disease that is in the knowl
 
 * *"What is swelling of the sac around the heart?"* was answered with cardiac tamponade. The right answer is pericarditis, which was the first passage. Tamponade is a complication described further down in another passage.
 * *"Which gene changes cause the second type of hereditary spastic paraplegia?"* was answered with the gene for type 4 (SPAST). The passage on type 2, with the PLP1 gene, was ranked third.
-* *"How is the liver vein blockage with immune deficiency syndrome treated?"* was answered with anticoagulants, corticosteroids and transplantation. Those words come from passages on other diseases, and the passages on this syndrome do not describe treatment. The right reply was "not found".
+* *"How is the liver vein blockage with immune deficiency syndrome treated?"* was answered with anticoagulants, corticosteroids and transplantation. Those words come from passages on other diseases, and the passages on this syndrome do not describe treatment. The right reply was "not found". The manual review judged this answer differently: it marked it as supported, with 4 out of 5.
 * *"What is (are) Cluttering?"* is a mistake by the judge. Every claim in the answer is in the passage; the judge marked it down for leaving out details. We kept the score as it was given.
 
-The three real errors were all on paraphrased questions, and in all three the right topic had been retrieved. The mistake was made by the language model, when it mixed or confused similar passages, and not by the search. They are also the most serious kind for a health assistant, because the answer is cited and looks reliable. This is why the app shows the source passages under each answer.
+**Problems the judge missed.** The manual review marked four more answers as not fully supported. Most of the content in each is correct:
+
+* The answer on research into Refsum disease mentions studies of its "genetic and biochemical mechanisms", which no passage describes.
+* The answer on diagnosing pneumonia says that a complete blood count can identify the germ, while the passage says this only of a blood culture.
+* The answer on diagnosing flank pain with blood in the urine takes its first step from a passage about a different condition.
+* The answer on succinate-CoA ligase deficiency presents breathing difficulties as a general feature, while the passage describes them only for the most severe form.
+
+The three serious errors were all on paraphrased questions, and in all three the right topic had been retrieved. The mistake was made by the language model, when it mixed or confused similar passages, and not by the search. This kind of error matters most in a health assistant, because the answer is cited and looks reliable. This is why the app shows the source passages under each answer.
 
 **A weak reference answer.** One correct answer about damaged kidneys was rated 1 out of 5, because the MedQuAD reference for that question is a page about kidney transplants. Some correctness scores therefore reflect the reference and not the answer.
 
@@ -364,7 +373,7 @@ Every other answer carries a disclaimer that it is not medical advice. The rules
 | Database | Supabase (PostgreSQL) | Free, with sign-in and row-level security built in |
 | Secrets | Streamlit's secret settings | No key is stored in the repository |
 
-**Changes from the proposal.** (1) The proposal planned Hugging Face Spaces; we moved to Streamlit Community Cloud because Docker Spaces no longer appeared to be available on a free account. (2) The proposal said that no database was needed and that questions would not be stored. Saved chats were added later as an option, and the original promise still holds for anyone who continues without an account. (3) Faithfulness was planned as a manual review of 50 answers; it was scored by a second language model (Phi-4 [11]), and the same 50 answers are in `results/manual_review_sheet.csv` for a human check.
+**Changes from the proposal.** (1) The proposal planned Hugging Face Spaces; we moved to Streamlit Community Cloud because Docker Spaces no longer appeared to be available on a free account. (2) The proposal said that no database was needed and that questions would not be stored. Saved chats were added later as an option, and the original promise still holds for anyone who continues without an account. (3) Faithfulness was planned as a manual review of 50 answers. A second language model (Phi-4 [11]) was added as an independent judge, and the manual review was done with AI-written helper notes beside each answer (Section 10.3).
 
 **Testing of the public URL.**
 
@@ -394,9 +403,15 @@ Only public health-education content is used; there are no patient records. The 
 
 HealthRAG turns 5,154 public health answers into an assistant that replies in plain language and links each answer to its source. The main finding is that meaning-based search matters most when people do not know the medical term. On questions worded like the source pages, TF-IDF found the right passage in 76.7% of cases; on paraphrased questions it fell to 53.3%, while dense search stayed at 90.0%. K-means filtering was close to dense search (0.900 against 0.933 for Recall@5) while searching only 3 of 10 clusters, but with about 5,700 chunks a full search is already fast, so it brings no practical benefit at this size. It does give a useful map of the topics.
 
-When the system answers, the answer is usually supported by its sources (92% of 50 answers). The two weak points are related: deciding that the material does not cover a question, and keeping similar diseases apart. Both come from passages that are close in meaning but about something else, and both should be improved before real use.
+When the system answers, the answer is usually supported by its sources (92% of 50 answers according to the judge, 88% in the manual review). The two weak points are related: deciding that the material does not cover a question, and keeping similar diseases apart. Both come from passages that are close in meaning but about something else, and both should be improved before real use.
 
-**Limitations.** English only. The content is from US agencies and is a fixed snapshot, so it may be outdated or differ from local practice. The test set is small (60 answerable and 10 unanswerable questions), so the scores have wide uncertainty. The paraphrased questions were drafted with AI assistance and may be easier or harder than what real users type. Answers were judged by a language model, not by people or clinicians. BGE reads at most 512 sub-word tokens, so the end of a very long chunk does not influence its embedding. The live app uses a different hosted model from the one evaluated, on a free service with rate limits.
+**Limitations.** English only. The content is from US agencies and is a fixed snapshot, so it may be outdated or differ from local practice. The test set is small (60 answerable and 10 unanswerable questions), so the scores have wide uncertainty. The paraphrased questions were drafted with AI assistance and may be easier or harder than what real users type. Answers were judged by a language model and by the three group members, who had AI-written notes beside each answer, not by clinicians. The evaluation set also has known faults, listed next. BGE reads at most 512 sub-word tokens, so the end of a very long chunk does not influence its embedding. The live app uses a different hosted model from the one evaluated, on a free service with rate limits.
+
+**Known faults in the evaluation questions.** The review after the experiments found the problems below. The questions were left as they are, because the settings and scores were already computed with them.
+
+* *Two "unanswerable" questions are partly covered.* Q326 (tumours of the ependymal cells) and Q339 (protein filling the air sacs of the lungs) are mentioned briefly on knowledge-base pages about other topics. Both are development questions, so they do not count in the "not found" F1 on the test set. They were among the 40 unanswerable questions used to choose the thresholds and may have shifted them slightly.
+* *Some reference answers do not answer their question.* There are at least 16 such cases among the 300 answerable questions: nine references cover something else (for example, a kidney transplant page for a question about kidney damage), and seven only list other resources. Three are in the test set (Q092, Q179 and Q227). They can make the retrieval, ROUGE-L, BERTScore and correctness results slightly too low or too high.
+* *Three questions are badly worded.* Q251 (development) confuses two conditions named after Madelung. Q194 ("the second type" instead of "type 2") and Q225 ("swelling" instead of "inflammation") are in the test set, and the system answered both wrongly, so the wording may have contributed.
 
 **Future work.** Combine keyword and dense scores and add a re-ranker; add Urdu and Roman Urdu; refresh the content from the live NIH and CDC pages; have a clinician review a sample of answers; and collect real user questions with consent for a larger test set.
 
