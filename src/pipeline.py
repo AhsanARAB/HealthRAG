@@ -20,6 +20,16 @@ METHODS = {"tfidf": "TF-IDF (keyword baseline)", "dense": "Dense K-NN (BGE + FAI
            "kmeans": "K-means topic-filtered"}
 
 
+# Lower similarity floor used by the app. The tuned thresholds in config.json were chosen on
+# full-sentence evaluation questions; short or misspelled questions ("what is k mean") score
+# below them although the material covers the topic. Above this floor the language model
+# decides, and it replies "not found" when the passages do not contain the answer.
+APP_FLOOR = {"dense": 0.5, "kmeans": 0.5, "tfidf": 0.02}
+# Embeddings can miss a rare term ("elbow method"); if the question shares such words with a
+# passage (TF-IDF cosine at or above this), the app passes the keyword matches to the model.
+APP_KEYWORD_FLOOR = 0.1
+
+
 class _Tfidf:
     """TF-IDF retriever rebuilt from the saved vectorizer (no refitting)."""
 
@@ -49,28 +59,6 @@ class RAGPipeline:
         self.cite_label = cite_label
         self.domain_rules = domain_rules
 
-    @classmethod
-    def from_chunks(cls, chunks: pd.DataFrame, base: "RAGPipeline") -> "RAGPipeline":
-        """Index user-uploaded documents in memory, reusing the base pipeline's encoder,
-        settings and thresholds (used by the app's upload feature)."""
-        from .retrieve import TfidfRetriever
-        self = cls.__new__(cls)
-        self.config = dict(base.config)
-        self.chunks = chunks.reset_index(drop=True)
-        self.encoder = base.encoder
-        self.cite_label, self.domain_rules = base.cite_label, base.domain_rules
-        emb = self.encoder.encode_passages(self.chunks.chunk_text.tolist(), show_progress=False)
-        n_clusters = max(2, min(self.config.get("n_clusters", 8), len(self.chunks) // 15))
-        self.retrievers = {
-            "tfidf": TfidfRetriever(self.chunks.chunk_text, min_df=1, max_df=1.0),
-            "dense": DenseRetriever(emb, self.encoder),
-        }
-        if len(self.chunks) >= 30:
-            self.retrievers["kmeans"] = KMeansRetriever(emb, n_clusters=n_clusters,
-                                                        n_probe=min(self.config.get("n_probe", 2), n_clusters),
-                                                        encoder=self.encoder)
-        return self
-
     def retrieve(self, question: str, method: str = None, k: int = None) -> list[dict]:
         method = method if method in self.retrievers else self.config["default_method"]
         if method not in self.retrievers:
@@ -84,17 +72,25 @@ class RAGPipeline:
             out.append(row)
         return out
 
-    def answer(self, question: str, llm=None, method: str = None, k: int = None) -> dict:
+    def answer(self, question: str, llm=None, method: str = None, k: int = None,
+               threshold: float | None = None, keyword_fallback: bool = False) -> dict:
         method = method if method in self.retrievers else self.config["default_method"]
         if method not in self.retrievers:
             method = "dense"
         t0 = time.perf_counter()
         hits = self.retrieve(question, method, k)
         t_ret = time.perf_counter() - t0
-        threshold = self.config["thresholds"].get(method, 0.0)
+        if threshold is None:
+            threshold = self.config["thresholds"].get(method, 0.0)
         top = hits[0]["score"] if hits else 0.0
         result = {"question": question, "method": method, "sources": hits, "top_score": top,
                   "threshold": threshold, "retrieval_s": t_ret, "generation_s": 0.0, "llm_error": None}
+        if top < threshold and keyword_fallback and method != "tfidf" and "tfidf" in self.retrievers:
+            kw = self.retrieve(question, "tfidf", k)
+            if kw and kw[0]["score"] >= APP_KEYWORD_FLOOR:
+                hits = kw
+                result.update(sources=hits, top_score=top, reason="keyword match")
+                top = threshold  # let the language model decide
         if top < threshold:
             result.update(answer=NOT_FOUND, not_found=True, reason="low retrieval score")
             return result

@@ -37,7 +37,11 @@ def eval_path() -> Path:
 def load_eval() -> pd.DataFrame:
     df = pd.read_csv(eval_path()).fillna({"answer_key": ""})
     df["is_unanswerable"] = df[STYLE_COL] == UNANSWERABLE
-    df["gold"] = df[KEY_COL]
+    # MedQuAD sometimes answers the same question on two pages; either answer counts as correct
+    kb = load_kb()
+    same_q = kb.groupby(kb.question.str.lower().str.strip())[KEY_COL].agg(set)
+    df["gold"] = [{key} | same_q.get(str(q).lower().strip(), set()) if key else set()
+                  for key, q in zip(df[KEY_COL], df["medquad_question"])]
     return df
 
 
