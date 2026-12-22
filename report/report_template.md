@@ -1,0 +1,314 @@
+---
+title: "HealthRAG: A Healthcare Knowledge Assistant"
+subtitle: "Trusted, Cited Answers to Consumer Health Questions using Sentence Embeddings, Semantic Search and an Open-Source Large Language Model"
+author:
+  - "Muhammad Husnain Bin Saeed (02-134241-012, Group Leader)"
+  - "Abdul Wasay Rais (02-134241-067)"
+  - "Muhammad Ahsan (02-134241-101)"
+date: "CSL 487 Introduction to Data Science Lab · BS(CS)-6A · Fall 2026 · Instructor: Kubra Bashir"
+---
+
+# Abstract
+
+People look up symptoms and treatments online, but search engines mix reliable and unreliable pages, and general chatbots can give confident answers without a source. HealthRAG is a web application that answers plain-language health questions only from trusted NIH and CDC material, links the source of every answer, and says "not found in the trusted material" when the material does not cover a question. The knowledge base holds {{n_kb}} answers on {{n_topics}} topics, sampled from nine collections of the public MedQuAD dataset. We compared three retrieval methods: TF-IDF with cosine similarity (baseline), dense K-nearest-neighbour search over BGE sentence embeddings, and K-means topic-filtered search. Settings were chosen on 280 development questions with 5-fold cross-validation, and the final results come from 70 held-out questions. {{abstract_results}} The application is deployed on Streamlit Community Cloud.
+
+# 1. Introduction and Background
+
+Many people now read about symptoms, conditions, tests and treatments online before, or instead of, speaking to a clinician. Reliable information exists: the U.S. National Institutes of Health (NIH), the CDC and MedlinePlus publish reviewed explanations of hundreds of diseases. But it is spread over many websites, written in different styles, and hard to search for someone who does not know the medical term for what they are experiencing.
+
+General chatbots explain health topics fluently, but they can produce wrong or unsupported answers and rarely show where an answer came from. In healthcare that can be harmful. This project applies Data Science to a practical question: can trusted public health content be turned into a searchable assistant that answers in plain language, cites its sources and admits when it does not know?
+
+The approach is Retrieval-Augmented Generation (RAG) [1]. Health documents are cleaned and converted to vectors, the passages closest in meaning to a question are retrieved, and an open-source language model writes a short answer using only those passages.
+
+# 2. Problem Statement and Objectives
+
+**How people handle this today.** Search engines match keywords and leave the user to judge many results. Chatbots give fluent answers with no verifiable source. Official health websites are reliable, but the user must know where to look and which term to use. Keyword search inside a site fails when the question is worded differently from the page: "why do I feel thirsty all the time?" does not match a page titled "Diabetes Insipidus".
+
+**Problem statement.** Given a plain-language health question from a member of the public, return a short, understandable answer that is grounded in trusted public health documents, show the source of every answer, and clearly say "not found in the trusted material" when the knowledge base does not contain the answer. The system must never diagnose, prescribe or replace professional care.
+
+**Target users.** The general public, patients and caregivers; nursing and health-science students; and community health educators who need talking points they can verify.
+
+**Objectives (from the proposal).**
+
+1. Build a knowledge base of about 5,000 MedQuAD answers from nine collections, giving at least 5,000 text chunks with metadata.
+2. Build an evaluation set of 350 questions: 150 in the original wording, 150 paraphrased and 50 unanswerable.
+3. Analyse the data with EDA and K-means topic clustering.
+4. Compare TF-IDF, dense K-NN and K-means filtered retrieval, and select the best on cross-validated development data.
+5. Generate cited, safe answers with a "not found" response and a health-safety layer.
+6. Evaluate retrieval, answers, "not found" decisions and response time on held-out questions.
+7. Deploy a Streamlit application on a public URL with a documented GitHub repository.
+
+**Why Data Science and Machine Learning.** Matching a layperson's wording to the right medical passage depends on meaning, not exact words. Sentence embeddings place related texts close together, which keyword rules and fixed FAQs cannot do. RAG is preferred to training a language model because it needs no costly training, can be updated by adding documents and can cite its sources. The TF-IDF baseline is kept so that the benefit of each component is measured, not assumed.
+
+# 3. Literature Review and Existing Solutions
+
+Ben Abacha and Demner-Fushman [A] built MedQuAD and showed that answering consumer health questions by matching them to already answered questions from trusted sources is effective, which is the idea this project extends with passage retrieval and generated answers. Gao et al. [1] survey RAG systems and describe the retrieve-then-generate design used here, and how grounding reduces hallucination. Dinh et al. [2] apply RAG to university course materials and compare it with a model answering alone, which motivates our closed-book baseline. For retrieval we use BGE-small-en-v1.5 from the C-Pack family [5] and compare it with all-MiniLM-L6-v2 [10]; FAISS [6] performs the nearest-neighbour search. For generation we use Qwen3 [4], an open model family. RAGAs [7] defines faithfulness as the share of claims in an answer that the retrieved text supports, which we follow.
+
+| Existing solution | Strength | Limitation that HealthRAG addresses |
+|---|---|---|
+| Web search engines | Very wide coverage | Mix reliable and unreliable pages; keyword matching |
+| General chatbots | Fluent, plain language | May invent facts; often no verifiable source |
+| MedlinePlus, CDC and other official sites | Reviewed, reliable content | Spread over many sites; the user must know the right term |
+| **HealthRAG** | Plain answers from official pages only, each with a link | Limited to its knowledge base, and says so when a topic is missing |
+
+# 4. Dataset Description and Source
+
+**MedQuAD** [A, B] is a public collection of 47,457 question-answer pairs from 12 NIH websites, covering 37 question types, published under the CC BY 4.0 licence. The dataset's authors removed the answers of three MedlinePlus collections (A.D.A.M., Drugs, and Herbs and Supplements) for copyright reasons, so we use the nine collections that contain answers.
+
+| | MedQuAD, nine collections | Knowledge base (sample) | Evaluation set |
+|---|---|---|---|
+| Records | {{n_all}} question-answer pairs | {{n_kb}} answers, {{n_topics}} topics, {{n_chunks}} chunks of up to 300 words | 350 questions |
+| Collection method | XML files downloaded from GitHub (commit 577bd37) and parsed with Python | Whole topics sampled per collection, at least 250 pairs from each where available | Built from MedQuAD questions and answers |
+| Target variable | None (unlabelled text, searched by similarity) | None | The gold answer of each question |
+
+**Features.** Question, answer, question type, focus (the disease or topic), synonyms, UMLS concept identifier, semantic type, source collection and source URL. The project adds `chunk_text`, `chunk_length` and `topic_cluster` (the K-means topic).
+
+**Why this dataset.** Its answers come from reviewed public health pages, every answer has a source URL that can be cited, and its questions are typical of what consumers ask.
+
+**Evaluation set.** 150 questions keep the MedQuAD wording, 150 are paraphrased into everyday wording, and 50 ask about topics left out of the knowledge base. The paraphrased and unanswerable questions were drafted with AI assistance; the file `eval/eval_set_draft.csv` marks who wrote each question and has a column for the group's review. Before any experiment was run, a check of the 50 unanswerable questions found 12 whose topic the knowledge base covers under another name (for example, "Hepatocellular carcinoma, childhood" is covered by "Childhood Liver Cancer"). They were replaced by topics that a keyword search does not find in the knowledge base (`eval/replace_unanswerable.py`). When MedQuAD answers the same question on more than one page, any of those answers counts as correct.
+
+**Limitations.** The content is US-centric and a fixed snapshot, some topics have far more pairs than others, it is English only, and it is general education, not patient data.
+
+# 5. Methodology and Workflow
+
+```
+MedQuAD XML -> parse -> clean -> sample ~5,000 answers -> chunks (50-word overlap) -> TF-IDF vectors / embeddings / K-means
+question -> safety checks -> retriever -> top-k passages -> "not found" check -> LLM answer with citations -> disclaimer
+                             |- TF-IDF + cosine similarity         (baseline)
+                             |- BGE embeddings + FAISS K-NN        (dense)
+                             |- K-means: search the nearest topics only
+```
+
+| Stage | What was done | Output |
+|---|---|---|
+| 1. Problem understanding | Scope, users, safety rules and success criteria | Section 2 |
+| 2. Data collection | Download and parse MedQuAD; build the evaluation set | `data/`, `eval/` |
+| 3. Data understanding | Types, missing values, duplicates, distributions | Notebook 01 |
+| 4. Cleaning | Markup, whitespace, empties, duplicates, long answers | `src/clean.py`, `src/build_kb.py` |
+| 5. EDA | Coverage, question types, lengths, imbalance, terms | Notebook 01, Section 7 |
+| 6. Feature engineering | TF-IDF, sentence embeddings, topic labels | Notebook 02, Section 8 |
+| 7. Modelling | Three retrievers, tuning, answer generation | Notebooks 02 and 03 |
+| 8. Evaluation | Retrieval, "not found", answer quality, speed | Section 10 |
+| 9 and 10. Application and deployment | Streamlit app on a public URL | Sections 11 and 12 |
+
+The embeddings, the tuning and the language model ran on Google Colab with a T4 GPU. Every notebook is stored in the repository with its outputs, and the numbers in this report are read from the files those runs saved in `results/`.
+
+# 6. Data Preprocessing and Cleaning
+
+| Issue found | Extent | Treatment |
+|---|---|---|
+| Empty answers | 5 pairs | Dropped |
+| Exact duplicate answers | 599 in the nine collections | Duplicates inside the sample removed, found by comparing a lower-case, letters-and-digits version of the text |
+| Very long answers (IQR rule, over 524 words) | 816 answers, up to 4,281 words | Kept and split into chunks |
+| Markup and HTML entities | 1 answer | Decoded and stripped |
+| Inconsistent whitespace, bullets and Unicode | Throughout | Normalised (NFKC), bullets unified, blank lines squeezed |
+| Missing synonyms / UMLS concept | 33.6% / 3.4% | Kept; the fields are not used for retrieval |
+
+**Sampling.** Whole topics were sampled per collection until each collection reached its quota (in proportion to its size, but at least 250 pairs where available), so that small collections such as CDC are represented and no topic is half included. After removing duplicates {{n_kb}} answers remained.
+
+**Chunking.** Answers were split into overlapping chunks (50 words shared), with the topic name placed in front of each chunk so that a passage from the middle of a long answer still says what it is about. Sizes of 200, 300 and 500 words were built for tuning.
+
+# 7. Exploratory Data Analysis
+
+**Coverage.** Two genetic and rare-disease sites, GHR (5,430 pairs) and GARD (5,389), hold 66% of the pairs, while CDC has 270. The quotas raise the share of the smaller sites, which cover the common conditions most users ask about.
+
+{{fig:01_source_coverage|Pairs per collection: all of MedQuAD and the knowledge-base sample}}
+
+**Question types.** The knowledge base has {{n_qtypes}} question types, and three of them (information, symptoms and treatment) make up 60% of the pairs. Questions about complications or stages are rare, so the assistant is weaker there.
+
+{{fig:02_question_types|Question types in the knowledge base}}
+
+**Lengths.** The median answer has {{ans_median}} words, but the longest has {{ans_max}}. About 82% of the answers fit in a single 300-word chunk; the peak at the right of the chunk histogram is the full-size chunks of long answers. National Cancer Institute and NHLBI answers are the longest.
+
+{{fig:03_lengths|Answer and chunk lengths}}
+
+{{fig:04_length_by_collection|Answer length by collection}}
+
+**Topic imbalance.** Of {{n_topics}} topics, {{n_single}} have only one question-answer pair, while Alzheimer's disease has 25 and colorectal cancer 22. A question about a well-covered topic therefore has many similar passages competing for the top places.
+
+{{fig:05_topic_imbalance|Question-answer pairs per topic}}
+
+{{fig:06_top_terms|Most frequent terms}}
+
+{{fig:07_eval_set|Evaluation questions by style and split}}
+
+**What the EDA changed.** The skewed coverage led to per-collection quotas, the long answers led to chunking with overlap, and the many near-identical rare-disease pages explain why the topic name is kept in every chunk.
+
+# 8. Feature Engineering
+
+* **TF-IDF.** Unigrams and bigrams without English stop words, with sublinear term frequency; texts are compared by cosine similarity.
+* **Sentence embeddings.** BGE-small-en-v1.5 (384 dimensions) with its recommended query prefix, and all-MiniLM-L6-v2 as a lighter alternative. Vectors are normalised, so the inner product equals cosine similarity.
+* **Topic labels.** K-means clusters of the embeddings, named by their most typical words.
+* **Chunk size** and **embedding model** are treated as feature choices and selected by cross-validation.
+
+# 9. Model Development
+
+* **Method 1, TF-IDF + cosine (baseline).** Rank all chunks by similarity to the question's TF-IDF vector.
+* **Method 2, dense K-NN.** Exact nearest-neighbour search with FAISS over the embeddings.
+* **Method 3, K-means filtered.** Compare the question with the cluster centres and search only the chunks of the nearest clusters.
+* **"Not found".** If the best passage scores below a threshold, the answer is "not found" and the language model is not called. Above the threshold the model can still reply "not found" when the passages do not contain the answer.
+* **Answer generation.** Qwen3-8B (4-bit, non-thinking mode) receives the question and the top passages, may use only those passages, and must cite them by number in at most six sentences.
+
+**Tuning protocol.** The 350 questions were split 280/70, stratified by style. On the development questions, a grid of chunk sizes, embedding models, cluster counts and clusters searched was scored with stratified 5-fold cross-validation: in each fold the best setting on four folds was scored on the fifth. Top-k and the thresholds were then set on the development questions. The 70 test questions were used once, after every choice was fixed.
+
+{{selected_config}}
+
+{{kmeans_fig}}
+
+{{kmeans_text}}
+
+{{table:grid_search_dev}}
+
+{{table:cv_folds}}
+
+{{cv_text}}
+
+{{fig:11_recall_at_k|Recall at different numbers of retrieved passages, development questions}}
+
+# 10. Evaluation, Results and Discussion
+
+**Metrics.** *Recall@k* is the share of answerable questions whose correct answer is among the first k passages, and *MRR* (mean reciprocal rank) rewards a correct passage near the top. For "not found" we report precision, recall and F1 on detecting unanswerable questions; plain accuracy would mislead because only 14% of the questions are unanswerable. *ROUGE-L* and *BERTScore* compare the generated answer with the reference answer by wording and by meaning. *Faithfulness* asks whether every claim is supported by the retrieved passages, and *correctness* rates the answer from 1 to 5 against the reference.
+
+## 10.1 Retrieval on the held-out questions
+
+{{table:test_retrieval}}
+
+{{fig:13_test_retrieval|Test retrieval by method and question style}}
+
+{{retrieval_text}}
+
+## 10.2 "Not found" decisions
+
+{{table:test_not_found}}
+
+{{fig:12_not_found_threshold|Best retrieval score of answerable and unanswerable development questions}}
+
+{{table:test_not_found_final}}
+
+{{fig:15_not_found_final|Final "not found" decisions on the test questions (threshold and model together)}}
+
+{{not_found_text}}
+
+## 10.3 Answer quality and the closed-book baseline
+
+{{table:test_answer_quality}}
+
+{{table:faithfulness_summary}}
+
+{{table:response_time}}
+
+{{answers_text}}
+
+## 10.4 Results against the proposal targets
+
+{{targets}}
+
+{{targets_text}}
+
+## 10.5 Error analysis
+
+{{error_text}}
+
+# 11. Application Development
+
+The application (`app.py`) is written in Streamlit. It loads the saved chunks, embeddings, TF-IDF vectorizer and K-means model once and keeps them in memory. It has three pages:
+
+* **Ask.** The user types a question and gets a short answer with numbered citations. Under each answer are the sources (topic and collection), each linked to the original page, and an expandable view of the retrieved passages. A Settings menu switches the retrieval method and the number of passages, and can show the similarity scores. A follow-up such as "how is it treated?" is first rewritten into a full question using the last two turns, and the rewritten question is shown under the answer.
+* **Insights.** Charts built from the knowledge base: answers per collection, question types, best-covered topics, passage lengths, and a topic map in which one K-means topic at a time can be highlighted.
+* **About.** How the system works, its safety rules, privacy and limits, and the measured retrieval results.
+
+{{fig:app_home|Welcome screen with example questions}}
+
+{{fig:app_ask|A cited answer with links to its sources}}
+
+{{fig:app_insights|The Insights page}}
+
+**Safety layer** (`src/safety.py`). Before anything is searched, each question is checked:
+
+| Case | Response |
+|---|---|
+| Empty, too long (over 500 characters) or not in English | A message that says what to change |
+| Emergency terms such as chest pain or difficulty breathing | An urgent-care notice above the answer |
+| A request for a personal diagnosis or a medicine dose | Declined, with advice to see a doctor or pharmacist |
+| Signs of a personal crisis | A supportive message with where to get help; the message is not stored |
+| No relevant passage, or the passages do not answer the question | "Not found in the trusted material" |
+| Language model unavailable | The retrieved passages are shown with their links |
+
+Every other answer carries a disclaimer that it is not medical advice. The rules use word patterns, so an unusual wording can slip past them; the model's own instructions also forbid diagnosis and dosing.
+
+{{fig:app_safety|The urgent-care notice and a declined request}}
+
+**"Not found" in the live app.** The threshold in Section 10 was tuned on full-sentence questions and can reject short or misspelled ones. The app therefore uses a lower similarity floor (0.5 for dense and K-means search, 0.02 for TF-IDF) and leaves the final decision to the language model. Both rules were evaluated, in Section 10.2.
+
+**Accounts and saved chats.** A visitor can sign in with an email and password to have their chats saved, reopened and deleted, or continue without an account, in which case nothing is stored. Accounts and chats use Supabase (hosted PostgreSQL). Row-level security in the database means that a signed-in user can read, add and delete only their own rows (`report/supabase_schema.sql`).
+
+{{fig:app_login|Sign-in screen, with the option to continue without an account}}
+
+# 12. Deployment Details and Public URL
+
+**Public URL:** {{app_url}}
+
+**Source code:** https://github.com/AhsanARAB/HealthRAG
+
+| Part | Choice | Reason |
+|---|---|---|
+| Hosting | Streamlit Community Cloud, deployed from GitHub | Free, runs Streamlit directly and is recommended in the course guidelines |
+| Live language model | An open model through Groq's free API | Free hosting has no GPU, so an 8B model cannot run there |
+| Database | Supabase (PostgreSQL) | Free, with sign-in and row-level security built in |
+| Secrets | Streamlit's secret settings | No key is stored in the repository |
+
+**Changes from the proposal.** (1) The proposal planned Hugging Face Spaces; we moved to Streamlit Community Cloud because Docker Spaces no longer appeared to be available on a free account. (2) The proposal said that no database was needed and that questions would not be stored. Saved chats were added later as an option, and the original promise still holds for anyone who continues without an account. (3) Faithfulness was planned as a manual review of 50 answers; it was scored by a second language model, and the same 50 answers are in `results/manual_review_sheet.csv` for a human check.
+
+**Testing of the public URL.**
+
+{{live_tests}}
+
+# 13. Ethics, Privacy and Responsible Use
+
+Only public health-education content is used; there are no patient records. The source collection is cited and every answer links to its page. The app says clearly that it is not medical advice, and declines diagnosis and dosing. For users with an account, the stored data is their email address and their chats, which only they can read and which they can delete. Questions are sent to Groq, which runs the language model, and the app asks users not to include personal details. No keys or tokens are in the repository.
+
+# 14. Conclusion, Limitations and Future Work
+
+{{conclusion}}
+
+**Limitations.** English only. The content is from US agencies and is a fixed snapshot, so it may be outdated or differ from local practice. The test set is small (60 answerable and 10 unanswerable questions), so the scores have wide uncertainty. The paraphrased questions were drafted with AI assistance and may be easier or harder than what real users type. Answers were judged by a language model, not by people or clinicians. BGE reads at most 512 sub-word tokens, so the end of a very long chunk does not influence its embedding. The live app uses a different hosted model from the one evaluated, on a free service with rate limits.
+
+**Future work.** Combine keyword and dense scores and add a re-ranker; add Urdu and Roman Urdu; refresh the content from the live NIH and CDC pages; have a clinician review a sample of answers; and collect real user questions with consent for a larger test set.
+
+# 15. Group Responsibilities
+
+As assigned in the approved proposal:
+
+| Member | Responsibilities |
+|---|---|
+| Muhammad Husnain Bin Saeed (leader) | Coordination and GitHub repository; data collection, parsing, cleaning and chunking; EDA; deployment and final demonstration |
+| Abdul Wasay Rais | Feature engineering; TF-IDF, FAISS and K-means retrievers; tuning; retrieval metrics; Insights dashboard |
+| Muhammad Ahsan | Evaluation-set design; prompt design and answer generation; "not found" threshold and safety layer; Streamlit interface and testing |
+
+# References
+
+[A] A. Ben Abacha and D. Demner-Fushman, "A question-entailment approach to question answering," *BMC Bioinformatics*, vol. 20, art. 511, 2019, doi: 10.1186/s12859-019-3119-4.
+
+[B] MedQuAD: Medical Question Answering Dataset. https://github.com/abachaa/MedQuAD
+
+[1] Y. Gao et al., "Retrieval-augmented generation for large language models: A survey," arXiv:2312.10997, 2023.
+
+[2] T. A. Dinh, P. N. Schumacher, and J. Niehues, "From slides to chatbots: Enhancing large language models with university course materials," arXiv:2510.22272, 2025.
+
+[3] A. Géron, *Hands-On Machine Learning with Scikit-Learn and PyTorch*. O'Reilly Media, 2025.
+
+[4] A. Yang et al., "Qwen3 technical report," arXiv:2505.09388, 2025.
+
+[5] S. Xiao, Z. Liu, P. Zhang, N. Muennighoff, D. Lian, and J.-Y. Nie, "C-Pack: Packed resources for general Chinese embeddings," in *Proc. 47th Int. ACM SIGIR Conf.*, 2024, doi: 10.1145/3626772.3657878.
+
+[6] M. Douze et al., "The Faiss library," arXiv:2401.08281, 2024.
+
+[7] S. Es, J. James, L. Espinosa-Anke, and S. Schockaert, "RAGAs: Automated evaluation of retrieval augmented generation," in *Proc. EACL System Demonstrations*, 2024.
+
+[8] Streamlit Documentation. https://docs.streamlit.io
+
+[9] Supabase Documentation. https://supabase.com/docs
+
+[10] SBERT.net: Sentence Transformers Documentation. https://www.sbert.net
+
+[11] M. Abdin et al., "Phi-4 technical report," arXiv:2412.08905, 2024.
