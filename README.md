@@ -47,7 +47,7 @@ question ─► safety checks ─► retriever ─► top-k chunks ─► simila
 * **Tuning:** chunk size 200/300/500, embedding model, clusters and probes, top-k 3/5/8, "not found" threshold; grid search with 5-fold stratified cross-validation on the 280 development questions; the 70 test questions are used once.
 * **Generation:** Qwen3-8B (4-bit, non-thinking mode) on Colab for the evaluation; the deployed app uses a hosted model through Groq's free API, because free hosting has no GPU. Closed-book baseline: the same model without passages.
 * **Safety layer:** input validation (empty, too long, non-English), urgent-care notice for emergency terms and crisis support notice, refusal of personal diagnosis and medication dosing, disclaimer on every answer, retrieval-only fallback if the model is unavailable.
-* **Metrics:** Recall@1/3/5 and MRR by question style; "not found" precision/recall/F1 and confusion matrix; faithfulness and correctness of 50 answers scored by a second model, Phi-4, as judge (RAGAs-style), and reviewed by hand (`results/manual_review_sheet.csv`); ROUGE-L, BERTScore; response time.
+* **Metrics:** Recall@1/3/5 and MRR by question style; "not found" precision/recall/F1 and confusion matrix; faithfulness and correctness of 50 answers scored by a second model, Phi-4, as judge (RAGAs-style), and reviewed by hand by the group (`results/manual_review_sheet.csv`); ROUGE-L, BERTScore; response time.
 
 ## Results
 
@@ -63,7 +63,7 @@ Measured on 70 held-out test questions (60 answerable, 10 unanswerable). The set
 |---|---|---|
 | Recall@5 of at least 0.80 | 0.933 | Yes |
 | Dense beats TF-IDF by 10 points on paraphrased questions | 36.7 points | Yes |
-| Faithfulness of at least 85% (50 answers scored by a second model) | 92%; manual review of 49 of them: 88% | Yes |
+| Faithfulness of at least 85% (50 answers scored by a second model) | 92%; manual review of the same answers: 88% | Yes |
 | "Not found" F1 of at least 0.80 | 0.720 (0.824 with the rule used in the app) | No |
 | Answer in under 10 seconds | 0.9 s in the live app; 8.8 s on average on a Colab T4 | Yes |
 
