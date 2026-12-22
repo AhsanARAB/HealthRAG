@@ -8,6 +8,8 @@ author:
 date: "CSL 487 Introduction to Data Science Lab · BS(CS)-6A · Fall 2026 · Instructor: Kubra Bashir"
 ---
 
+{{pagebreak}}
+
 # Abstract
 
 People look up symptoms and treatments online, but search engines mix reliable and unreliable pages, and general chatbots can give confident answers without a source. HealthRAG is a web application that answers plain-language health questions only from trusted NIH and CDC material, links the source of every answer, and says "not found in the trusted material" when the material does not cover a question. The knowledge base holds {{n_kb}} answers on {{n_topics}} topics, sampled from nine collections of the public MedQuAD dataset. We compared three retrieval methods: TF-IDF with cosine similarity (baseline), dense K-nearest-neighbour search over BGE sentence embeddings, and K-means topic-filtered search. Settings were chosen on 280 development questions with 5-fold cross-validation, and the final results come from 70 held-out questions. {{abstract_results}} The application is deployed on Streamlit Community Cloud.
@@ -71,13 +73,7 @@ Ben Abacha and Demner-Fushman [A] built MedQuAD and showed that answering consum
 
 # 5. Methodology and Workflow
 
-```
-MedQuAD XML -> parse -> clean -> sample ~5,000 answers -> chunks (50-word overlap) -> TF-IDF vectors / embeddings / K-means
-question -> safety checks -> retriever -> top-k passages -> "not found" check -> LLM answer with citations -> disclaimer
-                             |- TF-IDF + cosine similarity         (baseline)
-                             |- BGE embeddings + FAISS K-NN        (dense)
-                             |- K-means: search the nearest topics only
-```
+{{fig:08_workflow|How HealthRAG works}}
 
 | Stage | What was done | Output |
 |---|---|---|
@@ -149,7 +145,7 @@ The embeddings, the tuning and the language model ran on Google Colab with a T4 
 * **"Not found".** If the best passage scores below a threshold, the answer is "not found" and the language model is not called. Above the threshold the model can still reply "not found" when the passages do not contain the answer.
 * **Answer generation.** Qwen3-8B (4-bit, non-thinking mode) receives the question and the top passages, may use only those passages, and must cite them by number in at most six sentences.
 
-**Tuning protocol.** The 350 questions were split 280/70, stratified by style. On the development questions, a grid of chunk sizes, embedding models, cluster counts and clusters searched was scored with stratified 5-fold cross-validation: in each fold the best setting on four folds was scored on the fifth. Top-k and the thresholds were then set on the development questions. The 70 test questions were used once, after every choice was fixed.
+**Tuning protocol.** The 350 questions were split 280/70, stratified by style. On the development questions, a grid of chunk sizes, embedding models, cluster counts and clusters searched was scored with stratified 5-fold cross-validation [3]: in each fold the best setting on four folds was scored on the fifth. Top-k and the thresholds were then set on the development questions. The 70 test questions were used once, after every choice was fixed.
 
 {{selected_config}}
 
@@ -211,7 +207,7 @@ The embeddings, the tuning and the language model ran on Google Colab with a T4 
 
 # 11. Application Development
 
-The application (`app.py`) is written in Streamlit. It loads the saved chunks, embeddings, TF-IDF vectorizer and K-means model once and keeps them in memory. It has three pages:
+The application (`app.py`) is written in Streamlit [8]. It loads the saved chunks, embeddings, TF-IDF vectorizer and K-means model once and keeps them in memory. It has three pages:
 
 * **Ask.** The user types a question and gets a short answer with numbered citations. Under each answer are the sources (topic and collection), each linked to the original page, and an expandable view of the retrieved passages. A Settings menu switches the retrieval method and the number of passages, and can show the similarity scores. A follow-up such as "how is it treated?" is first rewritten into a full question using the last two turns, and the rewritten question is shown under the answer.
 * **Insights.** Charts built from the knowledge base: answers per collection, question types, best-covered topics, passage lengths, and a topic map in which one K-means topic at a time can be highlighted.
@@ -240,7 +236,7 @@ Every other answer carries a disclaimer that it is not medical advice. The rules
 
 **"Not found" in the live app.** The threshold in Section 10 was tuned on full-sentence questions and can reject short or misspelled ones. The app therefore uses a lower similarity floor (0.5 for dense and K-means search, 0.02 for TF-IDF) and leaves the final decision to the language model. Both rules were evaluated, in Section 10.2.
 
-**Accounts and saved chats.** A visitor can sign in with an email and password to have their chats saved, reopened and deleted, or continue without an account, in which case nothing is stored. Accounts and chats use Supabase (hosted PostgreSQL). Row-level security in the database means that a signed-in user can read, add and delete only their own rows (`report/supabase_schema.sql`).
+**Accounts and saved chats.** A visitor can sign in with an email and password to have their chats saved, reopened and deleted, or continue without an account, in which case nothing is stored. Accounts and chats use Supabase [9], a hosted PostgreSQL database. Row-level security in the database means that a signed-in user can read, add and delete only their own rows (`report/supabase_schema.sql`).
 
 {{fig:app_login|Sign-in screen, with the option to continue without an account}}
 
@@ -257,7 +253,7 @@ Every other answer carries a disclaimer that it is not medical advice. The rules
 | Database | Supabase (PostgreSQL) | Free, with sign-in and row-level security built in |
 | Secrets | Streamlit's secret settings | No key is stored in the repository |
 
-**Changes from the proposal.** (1) The proposal planned Hugging Face Spaces; we moved to Streamlit Community Cloud because Docker Spaces no longer appeared to be available on a free account. (2) The proposal said that no database was needed and that questions would not be stored. Saved chats were added later as an option, and the original promise still holds for anyone who continues without an account. (3) Faithfulness was planned as a manual review of 50 answers; it was scored by a second language model, and the same 50 answers are in `results/manual_review_sheet.csv` for a human check.
+**Changes from the proposal.** (1) The proposal planned Hugging Face Spaces; we moved to Streamlit Community Cloud because Docker Spaces no longer appeared to be available on a free account. (2) The proposal said that no database was needed and that questions would not be stored. Saved chats were added later as an option, and the original promise still holds for anyone who continues without an account. (3) Faithfulness was planned as a manual review of 50 answers; it was scored by a second language model (Phi-4 [11]), and the same 50 answers are in `results/manual_review_sheet.csv` for a human check.
 
 **Testing of the public URL.**
 
